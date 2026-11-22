@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #fdfbf7;
+    --bg-surface: #ffffff;
+    --bg-card: #f7f3eb;
+    --border-color: #eadfcf;
+    --text-primary: #2b2521;
+    --text-secondary: #786e63;
+    --accent-gold: #9e7719;
+    --accent-gold-hover: #836212;
+    --accent-green: #385e48;
+    --skeleton-bg: #ebd8c0;
+  }
+
+  .dark {
+    --bg-primary: #121110;
+    --bg-surface: #1a1816;
+    --bg-card: #221f1c;
+    --border-color: #2a2623;
+    --text-primary: #f5efe6;
+    --text-secondary: #a89f91;
+    --accent-gold: #c59b27;
+    --accent-gold-hover: #e0b438;
+    --accent-green: #2d4f3c;
+    --skeleton-bg: #2a2623;
+  }
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Animación de entrada suave */
+@keyframes fadeInSlide {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInSlide 0.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Retardo escalonado para dar un efecto de cascada */
+.delay-100 {
+  animation-delay: 150ms;
+}
+.delay-200 {
+  animation-delay: 200ms;
+}
+.delay-300 {
+  animation-delay: 300ms;
+}
