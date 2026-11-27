@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../services/api';
-import type { ProductoExistencia, RegistrarAjustePayload, TipoMovimientoInventario, SucursalId } from '../../types/inventario';
+
+import type { ProductoExistencia, RegistrarAjustePayload, TipoAjusteUI, TipoMovimientoInventario, SucursalId } from '../../types/inventario';
 
 interface AjusteStockModalProps {
   isOpen: boolean;
@@ -75,16 +76,21 @@ export const AjusteStockModal = ({ isOpen, onClose, onSuccess, producto }: Ajust
     setLoading(true);
     setError(null);
 
-    try {
+   try {
+      const tipoMovimientoBackend: TipoAjusteUI =
+        tipoAjuste === 'EntradaCompra' || tipoAjuste === 'AjustePositivo'
+          ? 'ENTRADA'
+          : 'SALIDA';
+
       const payload: RegistrarAjustePayload = {
         sucursalId,
         productoId: producto.id,
-        tipoMovimiento: tipoAjuste as 'EntradaCompra' | 'SalidaVenta' | 'AjustePositivo' | 'AjusteNegativo',
+        tipoMovimiento: tipoMovimientoBackend,
         cantidad,
         motivo: motivo.trim(),
       };
 
-      await api.post('/inventario/ajuste', payload);//quite el /api
+      await api.post('/inventario/ajuste', payload);
       onSuccess();
       onClose();
     } catch (err) {

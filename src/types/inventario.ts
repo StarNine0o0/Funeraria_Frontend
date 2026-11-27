@@ -46,12 +46,12 @@ export type TipoMovimientoInventario =
 export type TipoMovimientoKardexUI = 'ENTRADA' | 'SALIDA_SERVICIO' | 'AJUSTE_MANUAL' | 'TRASPASO';
 export type TipoAjusteUI = 'ENTRADA' | 'SALIDA' | 'AJUSTE_DIRECTO';
 
-// Payloads que coinciden con los Commands del backend
-export interface RegistrarEntradaPayload {
+export interface RegistrarAjustePayload {
   sucursalId: number;
   productoId: number;
+  tipoMovimiento: TipoAjusteUI; // 'ENTRADA' | 'SALIDA' | 'AJUSTE_DIRECTO'
   cantidad: number;
-  notaRemision?: string;
+  motivo: string;
 }
 
 export interface RegistrarAjustePayload {

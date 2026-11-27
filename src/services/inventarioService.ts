@@ -5,7 +5,6 @@ import type {
   KardexMovimientoDTO,
   RegistrarAjustePayload,
   TrasladoPayload,
-  RegistrarEntradaPayload,
   ProductoFormData,
   EntradaInventarioResponseDto,
   AjusteInventarioResponseDto,
@@ -60,7 +59,7 @@ export const getKardex = async (params?: {
 // ============================================
 // Operaciones de Stock
 // ============================================
-export const registrarEntrada = async (payload: RegistrarEntradaPayload): Promise<EntradaInventarioResponseDto> => {
+export const registrarEntrada = async (payload: object): Promise<EntradaInventarioResponseDto> => {
   const response = await api.post<EntradaInventarioResponseDto>('/inventario/entrada', payload);
   return response.data;
 };

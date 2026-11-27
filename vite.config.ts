@@ -12,7 +12,7 @@ server: {
   port: 5173,
   proxy: {
     '/api': {
-      target: 'http://localhost:5273',
+      target: 'http://localhost:5273', //  dotnet run --project src/FunerariaBackend.Api
       changeOrigin: true,
       secure: false,
     },
