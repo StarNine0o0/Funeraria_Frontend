@@ -36,8 +36,8 @@ export interface CrearServicioPayload {
 }
 
 // Enums del backend (ahora serializados como strings con JsonStringEnumConverter)
-export type TipoDisposicion = 'Inhumacion' | 'Cremacion' | 'Donacion';
-export type LugarVelacion = 'Capilla' | 'Domicilio';
+export type TipoDisposicion = 'Inhumacion' | 'Cremacion';
+export type LugarVelacion = 'CapillaFuneraria' | 'Domicilio';
 export type TipoDocumentoServicio = 'CertificadoDefuncion' | 'ReciboPago' | 'Factura' | 'Otro';
 
 export interface DocumentoAdjunto {

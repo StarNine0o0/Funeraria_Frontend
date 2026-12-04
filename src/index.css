@@ -61,3 +61,85 @@ body {
 .delay-300 {
   animation-delay: 300ms;
 }
+
+/* Animaciones ejecutivas de entrada */
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-enter {
+  opacity: 0;
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Respeta preferencias de accesibilidad del sistema operativo */
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter {
+    animation: none;
+    opacity: 1;
+  }
+}
+/* Destello metálico sutil para tarjeta destacada del Dashboard */
+@keyframes goldSweep {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.card-gold-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-gold-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(209, 180, 122, 0.08),
+    transparent
+  );
+  animation: goldSweep 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes badgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-badge {
+  opacity: 0;
+  animation: badgePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-gold-shimmer::after {
+    animation: none;
+  }
+  .animate-badge {
+    animation: none;
+    opacity: 1;
+  }
+}

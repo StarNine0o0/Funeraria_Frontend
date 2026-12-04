@@ -17,7 +17,7 @@ export const InventarioView = () => {
   const [productos, setProductos] = useState<ProductoExistencia[]>([]);
   const [movimientos, setMovimientos] = useState<KardexMovimientoDTO[]>([]);
 
-  // Loading states
+  // Loading states (controlan los Skeletons de KPIs y Tablas)
   const [loadingKpis, setLoadingKpis] = useState(true);
   const [loadingProductos, setLoadingProductos] = useState(true);
   const [loadingMovimientos, setLoadingMovimientos] = useState(true);
@@ -92,9 +92,8 @@ export const InventarioView = () => {
   };
 
   const handleVerKardex = (_producto: ProductoExistencia) => {
-    setProductoAjuste(null); // Clear other modals
+    setProductoAjuste(null);
     setProductoTraspaso(null);
-    // Navigate to kardex tab and optionally filter
     setActiveTab('kardex');
   };
 
@@ -109,7 +108,6 @@ export const InventarioView = () => {
   };
 
   const handleOperacionExitosa = () => {
-    // Recargar todo después de cualquier operación exitosa
     cargarKpis();
     cargarProductos();
     if (activeTab === 'kardex') {
@@ -118,9 +116,9 @@ export const InventarioView = () => {
   };
 
   return (
-    <div className="space-[#121110] p-6 sm:p-8 space-y-6 text-[#F5EFE6]">
+    <div className="p-6 sm:p-8 space-y-6 text-[#F5EFE6]">
       {/* ENCABEZADO */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#2A2623] pb-6">
+      <div className="animate-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#2A2623] pb-6">
         <div>
           <h1 className="text-2xl font-serif font-bold tracking-tight text-[#F5EFE6]">
             Inventario & Kárdex Almacén
@@ -132,23 +130,26 @@ export const InventarioView = () => {
 
         <button
           onClick={handleNuevoProducto}
-          className="px-5 py-2.5 rounded-xl bg-[#D1B47A] text-[#121110] font-semibold text-xs hover:bg-[#C2A366] transition shadow-lg shadow-[#D1B47A]/10 flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-[#D1B47A] text-[#121110] font-semibold text-xs hover:bg-[#C2A366] active:scale-[0.98] transition-all duration-200 shadow-lg shadow-[#D1B47A]/10 flex items-center gap-2 cursor-pointer"
         >
           <span className="text-sm font-bold">+</span>
           Nuevo Producto
         </button>
       </div>
 
-      {/* KPIs */}
+      {/* KPIs (Muestra CardSkeleton mientras loadingKpis === true) */}
       <InventarioKpis data={kpis} loading={loadingKpis} />
 
-      {/* TABS */}
-      <div className="rounded-xl bg-[#1A1816] border border-[#2A2623] overflow-hidden">
+      {/* TABS Y TABLAS (TablaExistencias y TablaKardex manejan sus propios Skeletons con loading) */}
+      <div
+        style={{ animationDelay: '280ms' }}
+        className="animate-enter rounded-xl bg-[#1A1816] border border-[#2A2623] overflow-hidden"
+      >
         {/* Tab Headers */}
         <div className="flex border-b border-[#2A2623] bg-[#121110] overflow-x-auto">
           <button
             onClick={() => setActiveTab('existencias')}
-            className={`flex-shrink-0 px-6 py-4 text-sm font-semibold uppercase tracking-wider border-b-2 transition ${
+            className={`flex-shrink-0 px-6 py-4 text-sm font-semibold uppercase tracking-wider border-b-2 transition cursor-pointer ${
               activeTab === 'existencias'
                 ? 'border-[#D1B47A] text-[#D1B47A]'
                 : 'border-transparent text-[#A89F91] hover:text-[#F5EFE6]'
@@ -164,7 +165,7 @@ export const InventarioView = () => {
 
           <button
             onClick={() => setActiveTab('kardex')}
-            className={`flex-shrink-0 px-6 py-4 text-sm font-semibold uppercase tracking-wider border-b-2 transition ${
+            className={`flex-shrink-0 px-6 py-4 text-sm font-semibold uppercase tracking-wider border-b-2 transition cursor-pointer ${
               activeTab === 'kardex'
                 ? 'border-[#D1B47A] text-[#D1B47A]'
                 : 'border-transparent text-[#A89F91] hover:text-[#F5EFE6]'
@@ -200,7 +201,7 @@ export const InventarioView = () => {
 
       {/* ERROR GLOBAL */}
       {error && (
-        <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-sm flex items-center justify-between animate-fade-in">
+        <div className="animate-enter p-4 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-sm flex items-center justify-between">
           <span>{error}</span>
           <button
             onClick={() => {
@@ -209,7 +210,7 @@ export const InventarioView = () => {
               cargarProductos();
               if (activeTab === 'kardex') cargarKardex();
             }}
-            className="underline text-xs font-semibold text-red-200 hover:text-red-100"
+            className="underline text-xs font-semibold text-red-200 hover:text-red-100 cursor-pointer"
           >
             Reintentar
           </button>

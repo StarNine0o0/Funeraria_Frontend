@@ -3,6 +3,8 @@ import { api } from '../services/api';
 import type { ServicioFunerarioListDto } from '../types/servicios';
 import { NuevoServicioModal } from './NuevoServicioModal';
 import { ExpedienteModal } from './ExpedienteModal';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
+import { CardSkeleton } from './Skeletons';
 
 export const ServiciosView = () => {
   const [servicios, setServicios] = useState<ServicioFunerarioListDto[]>([]);
@@ -22,6 +24,13 @@ export const ServiciosView = () => {
   // Paginación
   const [paginaActual, setPaginaActual] = useState<number>(1);
   const elementosPorPagina = 8;
+
+  // Helpers de presentación (Única fuente de verdad para velación)
+const esVelacionCapilla = (lugar: string | number) =>
+  lugar === 'CapillaFuneraria' || lugar === 'Capilla' || lugar === 0;
+
+const esVelacionDomicilio = (lugar: string | number) =>
+  lugar === 'Domicilio' || lugar === 1;
 
   // Cargar lista de servicios desde la API
   const cargarServicios = async () => {
@@ -58,8 +67,8 @@ export const ServiciosView = () => {
   // Cálculo de KPIs acumulados
   const kpis = useMemo(() => {
     const totalServicios = servicios.length;
-    const activosCapilla = servicios.filter((s) => s.lugarVelacion === 'Capilla').length;
-    const activosDomicilio = servicios.filter((s) => s.lugarVelacion === 'Domicilio').length;
+    const activosCapilla = servicios.filter((s) => esVelacionCapilla(s.lugarVelacion)).length;
+    const activosDomicilio = servicios.filter((s) => esVelacionDomicilio(s.lugarVelacion)).length;
     const pendientes = servicios.filter((s) => !s.pagado);
     const montoPendiente = pendientes.reduce((acc, s) => acc + s.totalCobrado, 0);
 
@@ -71,6 +80,12 @@ export const ServiciosView = () => {
       montoPendiente,
     };
   }, [servicios]);
+
+  const totalServiciosAnim = useAnimatedNumber(kpis.totalServicios);
+  const capillaAnim = useAnimatedNumber(kpis.activosCapilla);
+  const domicilioAnim = useAnimatedNumber(kpis.activosDomicilio);
+  const montoPendienteAnim = useAnimatedNumber(kpis.montoPendiente);
+  const conteoPendientesAnim = useAnimatedNumber(kpis.conteoPendientes);
 
   // Filtrado dinámico en memoria
   const serviciosFiltrados = useMemo(() => {
@@ -95,8 +110,8 @@ export const ServiciosView = () => {
       // Filtro por Velación
       const coincideVelacion =
         filtroVelacion === 'todos' ||
-        (filtroVelacion === 'capilla' && item.lugarVelacion === 'Capilla') ||
-        (filtroVelacion === 'domicilio' && item.lugarVelacion === 'Domicilio');
+        (filtroVelacion === 'capilla' && esVelacionCapilla(item.lugarVelacion)) ||
+        (filtroVelacion === 'domicilio' && esVelacionDomicilio(item.lugarVelacion));
 
       return coincideBusqueda && coincideSucursal && coincidePago && coincideVelacion;
     });
@@ -132,59 +147,101 @@ export const ServiciosView = () => {
         </button>
       </div>
 
-      {/* TARJETAS DE KPIS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Total Servicios */}
-        <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex items-center justify-between">
-          <div>
-            <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">Total Expedientes</p>
-            <p className="text-2xl font-bold text-[#F5EFE6] mt-1">{kpis.totalServicios}</p>
-          </div>
-          <div className="p-3 rounded-lg bg-[#2A2623]/50 text-[#D1B47A] text-lg">📁</div>
-        </div>
-
-       {/* KPI 2: Velaciones en Capilla */}
-        <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex items-center justify-between">
-          <div>
-            <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">Velación en Capilla</p>
-            <p className="text-2xl font-bold text-[#D1B47A] mt-1">{kpis.activosCapilla}</p>
-          </div>
-          <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
-            <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V10l-7-5-7 5v11m14 0H5m14 0h2M5 21H3m6-10h6m-6 4h6m-4 6v-4h2v4" />
-            </svg>
-          </div>
-        </div>
-
-        {/* KPI 3: Velaciones en Domicilio */}
-        <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex items-center justify-between">
-          <div>
-            <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">Velación en Domicilio</p>
-            <p className="text-2xl font-bold text-[#F5EFE6] mt-1">{kpis.activosDomicilio}</p>
-          </div>
-          <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#A89F91]">
-            <svg className="w-6 h-6 stroke-[#F5EFE6]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          </div>
-        </div>
-
-        {/* KPI 4: Saldo por Cobrar */}
-        <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex items-center justify-between">
-          <div>
-            <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">Saldo por Cobrar</p>
-            <p className="text-2xl font-bold text-amber-400 mt-1">
-              ${kpis.montoPendiente.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-            </p>
-            <p className="text-[10px] text-[#A89F91]">{kpis.conteoPendientes} expedientes pendientes</p>
-          </div>
-          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-amber-400">
-            <svg className="w-6 h-6 stroke-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V6m0 12v-2m0 0c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        </div>
+      {/* TARJETAS DE KPIS ANIMADAS */}
+{/* TARJETAS DE KPIS CON SKELETON + CONTEO ANIMADO */}
+{loading ? (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <CardSkeleton />
+    <CardSkeleton />
+    <CardSkeleton />
+    <CardSkeleton />
+  </div>
+) : (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    {/* KPI 1: Total Expedientes */}
+    <div
+      style={{ animationDelay: '60ms' }}
+      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+    >
+      <div>
+        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+          Total Expedientes
+        </p>
+        <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
+          {Math.round(totalServiciosAnim)}
+        </p>
       </div>
+      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
+        <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+        </svg>
+      </div>
+    </div>
+
+    {/* KPI 2: Velación en Capilla */}
+    <div
+      style={{ animationDelay: '120ms' }}
+      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#D1B47A]/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+    >
+      <div>
+        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+          Velación en Capilla
+        </p>
+        <p className="text-2xl font-bold text-[#D1B47A] mt-1 tabular-nums">
+          {Math.round(capillaAnim)}
+        </p>
+      </div>
+      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
+        <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V10l-7-5-7 5v11m14 0H5m14 0h2M5 21H3m6-10h6m-6 4h6m-4 6v-4h2v4" />
+        </svg>
+      </div>
+    </div>
+
+    {/* KPI 3: Velación en Domicilio */}
+    <div
+      style={{ animationDelay: '180ms' }}
+      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+    >
+      <div>
+        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+          Velación en Domicilio
+        </p>
+        <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
+          {Math.round(domicilioAnim)}
+        </p>
+      </div>
+      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#A89F91]">
+        <svg className="w-6 h-6 stroke-[#F5EFE6]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+      </div>
+    </div>
+
+    {/* KPI 4: Saldo por Cobrar */}
+    <div
+      style={{ animationDelay: '240ms' }}
+      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-amber-700/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+    >
+      <div>
+        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+          Saldo por Cobrar
+        </p>
+        <p className="text-2xl font-bold text-amber-400 mt-1 tabular-nums">
+          ${montoPendienteAnim.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </p>
+        <p className="text-[10px] text-[#A89F91] tabular-nums">
+          {Math.round(conteoPendientesAnim)} expedientes pendientes
+        </p>
+      </div>
+      <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-amber-400">
+        <svg className="w-6 h-6 stroke-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V6m0 12v-2m0 0c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+    </div>
+  </div>
+)}
 
       {/* BARRA DE HERRAMIENTAS Y FILTROS */}
       <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex flex-col lg:flex-row gap-3 justify-between items-center text-xs">
@@ -322,7 +379,7 @@ export const ServiciosView = () => {
                         {item.tipoDisposicion === 'Inhumacion' ? 'Inhumación' : item.tipoDisposicion === 'Cremacion' ? 'Cremación' : item.tipoDisposicion}
                       </p>
                       <span className="inline-block text-[10px] text-[#D1B47A] font-medium mt-0.5">
-                        {item.lugarVelacion === 'Capilla' ? '🏛️ En Capilla' : item.lugarVelacion === 'Domicilio' ? '🏡 En Domicilio' : item.lugarVelacion}
+                        {esVelacionCapilla(item.lugarVelacion) ? '🏛️ En Capilla' : esVelacionDomicilio(item.lugarVelacion) ? '🏡 En Domicilio' : item.lugarVelacion}
                       </span>
                     </td>
 
