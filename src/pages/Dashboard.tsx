@@ -366,8 +366,9 @@ const margenAnim = useAnimatedNumber(margenNumerico, { enabled: esResumenActivo 
       />
 
       <ExpedienteModal
-        idOrFolio={selectedExpedienteId}
-        onClose={() => setSelectedExpedienteId(null)}
+       idOrFolio={selectedExpedienteId}
+       onClose={() => setSelectedExpedienteId(null)}
+       onUpdated={fetchResumen}
       />
     </DashboardLayout>
   );

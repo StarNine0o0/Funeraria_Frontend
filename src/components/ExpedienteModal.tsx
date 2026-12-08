@@ -1,14 +1,22 @@
-import { useState, useEffect } from 'react';
-import { getExpediente, subirDocumentoExpediente, eliminarDocumentoExpediente } from '../services/servicioFunerarioService';
-import type { ExpedienteDetalle } from '../types/servicios';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  getExpediente,
+  subirDocumentoExpediente,
+  eliminarDocumentoExpediente,
+  agregarCargoExtra,
+  eliminarCargoExtra,
+} from '../services/servicioFunerarioService';
+import type { ExpedienteDetalle, CrearCargoExtraDto } from '../types/servicios';
 import { DocumentoItem } from './DocumentoItem';
+import { CargosExtrasSection } from './CargosExtrasSection';
 
 interface ModalProps {
   idOrFolio: string | null;
   onClose: () => void;
+  onUpdated?: () => void;
 }
 
-export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
+export const ExpedienteModal = ({ idOrFolio, onClose, onUpdated }: ModalProps) => {
   const [expediente, setExpediente] = useState<ExpedienteDetalle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -18,25 +26,46 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
   const [tipoDocSelect, setTipoDocSelect] = useState<number>(0); // 0 = Certificado, 1 = Recibo, 2 = Factura, 3 = Otro
   const [subiendo, setSubiendo] = useState(false);
 
+  const cargarDetalle = useCallback(async (identificador: string, silencioso = false) => {
+    try {
+      if (!silencioso) {
+        setLoading(true);
+        setError(null);
+      }
+      const data = await getExpediente(identificador);
+      setExpediente(data);
+    } catch {
+      if (!silencioso) {
+        setError('No se pudo obtener la información del expediente.');
+      }
+    } finally {
+      if (!silencioso) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (idOrFolio) {
-      const cargarDetalle = async () => {
-        try {
-          setLoading(true);
-          setError(null);
-          const data = await getExpediente(idOrFolio);
-          setExpediente(data);
-        } catch {
-          setError('No se pudo obtener la información del expediente.');
-        } finally {
-          setLoading(false);
-        }
-      };
-      cargarDetalle();
+      cargarDetalle(idOrFolio);
     }
-  }, [idOrFolio]);
+  }, [idOrFolio, cargarDetalle]);
 
   if (!idOrFolio) return null;
+
+  const handleAgregarCargoExtra = async (nuevo: CrearCargoExtraDto) => {
+    if (!expediente) return;
+    await agregarCargoExtra(expediente.id, nuevo);
+    await cargarDetalle(String(expediente.id), true);
+    onUpdated?.();
+  };
+
+  const handleEliminarCargoExtra = async (extraId: number) => {
+    if (!expediente) return;
+    await eliminarCargoExtra(expediente.id, extraId);
+    await cargarDetalle(String(expediente.id), true);
+    onUpdated?.();
+  };
 
   const handleSubirArchivo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +86,8 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
     }
   };
 
+  const cargosExtras = expediente?.cargosExtras ?? [];
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
       <div className="bg-[#1A1816] border border-[#2A2623] text-[#F5EFE6] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 space-y-6">
@@ -71,7 +102,12 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
               Sucursal: <span className="text-[#D1B47A] font-medium">{expediente?.sucursalNombre || 'General'}</span>
             </p>
           </div>
-          <button onClick={onClose} className="p-2 text-[#A89F91] hover:text-[#F5EFE6] text-lg font-bold">✕</button>
+          <button
+            onClick={onClose}
+            className="p-2 text-[#A89F91] hover:text-[#F5EFE6] text-lg font-bold cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
 
         {loading ? (
@@ -93,13 +129,19 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
               </div>
               <div>
                 <p className="text-[10px] text-[#A89F91] uppercase">Total Cobrado</p>
-                <p className="font-bold text-sm text-[#D1B47A]">
+                <p className="font-bold text-sm text-[#D1B47A] tabular-nums">
                   ${expediente.totalCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] text-[#A89F91] uppercase">Estatus de Pago</p>
-                <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${expediente.pagado ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}`}>
+                <span
+                  className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                    expediente.pagado
+                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                      : 'bg-amber-950 text-amber-300 border border-amber-800'
+                  }`}
+                >
                   {expediente.pagado ? 'Liquidado' : 'Pendiente de Pago'}
                 </span>
               </div>
@@ -117,7 +159,7 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
                         Cantidad: {d.cantidad} {d.esRenta ? '• (Modo Renta)' : ''}
                       </p>
                     </div>
-                    <span className="font-semibold text-[#F5EFE6]">
+                    <span className="font-semibold text-[#F5EFE6] tabular-nums">
                       ${(d.precioCobrado * d.cantidad).toLocaleString('es-MX', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -125,14 +167,26 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
               </div>
             </div>
 
-          {/* Sección de Documentos Adjuntos */}
+            {/* Cargos Adicionales / Extras del Expediente */}
+            <CargosExtrasSection
+              mode="persisted"
+              items={cargosExtras}
+              sugerirTraslado={expediente.lugarVelacion === 'Domicilio'}
+              onAdd={handleAgregarCargoExtra}
+              onRemove={handleEliminarCargoExtra}
+            />
+
+            {/* Sección de Documentos Adjuntos */}
             <div className="space-y-4 border-t border-[#2A2623] pt-4">
               <h3 className="font-serif font-semibold text-sm text-[#D1B47A]">
                 Documentos del Expediente
               </h3>
 
               {/* Formulario de Subida */}
-              <form onSubmit={handleSubirArchivo} className="flex flex-col sm:flex-row gap-2 bg-[#121110] p-3 rounded-xl border border-[#2A2623]">
+              <form
+                onSubmit={handleSubirArchivo}
+                className="flex flex-col sm:flex-row gap-2 bg-[#121110] p-3 rounded-xl border border-[#2A2623]"
+              >
                 <select
                   value={tipoDocSelect}
                   onChange={(e) => setTipoDocSelect(Number(e.target.value))}
@@ -155,7 +209,7 @@ export const ExpedienteModal = ({ idOrFolio, onClose }: ModalProps) => {
                 <button
                   type="submit"
                   disabled={subiendo}
-                  className="px-4 py-1.5 rounded-lg bg-[#D1B47A] text-[#121110] font-semibold text-xs hover:bg-[#C2A366] transition disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#D1B47A] text-[#121110] font-semibold text-xs hover:bg-[#C2A366] transition disabled:opacity-50 cursor-pointer"
                 >
                   {subiendo ? 'Subiendo...' : 'Adjuntar'}
                 </button>

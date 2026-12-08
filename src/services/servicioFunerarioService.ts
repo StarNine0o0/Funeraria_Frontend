@@ -6,6 +6,8 @@ import type {
   DocumentoAdjunto,
   ServicioFunerarioListDto,
   CrearServicioResponseDto,
+  CargoExtra,
+  CrearCargoExtraDto,
 } from '../types/servicios';
 
 // Obtener catálogo de productos activos
@@ -32,8 +34,32 @@ export const getExpediente = async (idOrFolio: string): Promise<ExpedienteDetall
   return response.data;
 };
 
+// Marcar expediente como liquidado / pagado
+export const marcarServicioPagado = async (servicioId: number): Promise<void> => {
+  await api.patch(`/servicios/${servicioId}/pagar`);
+};
+
+// Listar cargos extra de un expediente
+export const getCargosExtras = async (servicioId: number): Promise<CargoExtra[]> => {
+  const response = await api.get<CargoExtra[]>(`/servicios/${servicioId}/extras`);
+  return response.data;
+};
+
+// Agregar cargo extra a un expediente existente
+export const agregarCargoExtra = async (
+  servicioId: number,
+  payload: CrearCargoExtraDto
+): Promise<CargoExtra> => {
+  const response = await api.post<CargoExtra>(`/servicios/${servicioId}/extras`, payload);
+  return response.data;
+};
+
+// Eliminar cargo extra de un expediente
+export const eliminarCargoExtra = async (servicioId: number, extraId: number): Promise<void> => {
+  await api.delete(`/servicios/${servicioId}/extras/${extraId}`);
+};
+
 // Subir un documento (Certificado, Recibo, Factura, etc.)
-// tipoDoc: 0=CertificadoDefuncion, 1=ReciboPago, 2=Factura, 3=Otro
 export const subirDocumentoExpediente = async (
   servicioId: number,
   file: File,

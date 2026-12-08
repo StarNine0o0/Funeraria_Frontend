@@ -18,6 +18,19 @@ export interface ItemServicioSeleccionado {
   precioVentaOriginal: number;
 }
 
+export interface CargoExtra {
+  id: number;
+  servicioFunerarioId: number;
+  concepto: string;
+  monto: number;
+  fechaRegistro: string;
+}
+
+export interface CrearCargoExtraDto {
+  concepto: string;
+  monto: number;
+}
+
 // Payload para crear servicio (frontend) - se transforma al command del backend
 export interface CrearServicioPayload {
   folio: string;
@@ -32,6 +45,7 @@ export interface CrearServicioPayload {
     cantidad: number;
     precioCobradoOverride?: number;
   }[];
+  cargosExtras?: CrearCargoExtraDto[];
   fechaServicio?: string; // ISO string
 }
 
@@ -79,6 +93,7 @@ export interface ExpedienteDetalle {
   pagado: boolean;
   detalles: DetalleServicioResponseDto[];
   documentos: DocumentoAdjunto[];
+  cargosExtras: CargoExtra[];
 }
 
 // Para listado de servicios

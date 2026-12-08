@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api } from '../services/api';
+import { listarServicios, marcarServicioPagado } from '../services/servicioFunerarioService';
 import type { ServicioFunerarioListDto } from '../types/servicios';
 import { NuevoServicioModal } from './NuevoServicioModal';
 import { ExpedienteModal } from './ExpedienteModal';
@@ -10,6 +10,7 @@ export const ServiciosView = () => {
   const [servicios, setServicios] = useState<ServicioFunerarioListDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [pagandoId, setPagandoId] = useState<number | null>(null);
 
   // Estados para Filtros y Búsqueda
   const [busqueda, setBusqueda] = useState<string>('');
@@ -26,19 +27,19 @@ export const ServiciosView = () => {
   const elementosPorPagina = 8;
 
   // Helpers de presentación (Única fuente de verdad para velación)
-const esVelacionCapilla = (lugar: string | number) =>
-  lugar === 'CapillaFuneraria' || lugar === 'Capilla' || lugar === 0;
+  const esVelacionCapilla = (lugar: string | number) =>
+    lugar === 'CapillaFuneraria' || lugar === 'Capilla' || lugar === 0;
 
-const esVelacionDomicilio = (lugar: string | number) =>
-  lugar === 'Domicilio' || lugar === 1;
+  const esVelacionDomicilio = (lugar: string | number) =>
+    lugar === 'Domicilio' || lugar === 1;
 
   // Cargar lista de servicios desde la API
   const cargarServicios = async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await api.get<ServicioFunerarioListDto[]>('/servicios');//quite el /api
-      setServicios(response.data);
+      const data = await listarServicios();
+      setServicios(data);
     } catch {
       setError('No se pudieron obtener los servicios funerarios registrados.');
     } finally {
@@ -52,15 +53,19 @@ const esVelacionDomicilio = (lugar: string | number) =>
 
   // Marcar rápido como liquidado en caja
   const handleMarcarPagado = async (servicioId: number) => {
+    if (pagandoId !== null) return;
     if (!window.confirm('¿Desea marcar este expediente como Liquidado / Pagado?')) return;
+
     try {
-      await api.patch(`/servicios/${servicioId}/pagar`); //quite el /api
-      // Actualizar estado local
+      setPagandoId(servicioId);
+      await marcarServicioPagado(servicioId);
       setServicios((prev) =>
         prev.map((s) => (s.id === servicioId ? { ...s, pagado: true } : s))
       );
     } catch {
       alert('Ocurrió un error al actualizar el estatus de pago.');
+    } finally {
+      setPagandoId(null);
     }
   };
 
@@ -90,7 +95,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
   // Filtrado dinámico en memoria
   const serviciosFiltrados = useMemo(() => {
     return servicios.filter((item) => {
-      // Buscador por Folio, Finado o Familiar
       const query = busqueda.toLowerCase().trim();
       const coincideBusqueda =
         !query ||
@@ -98,16 +102,13 @@ const esVelacionDomicilio = (lugar: string | number) =>
         item.nombreFinado.toLowerCase().includes(query) ||
         item.familiarResponsable.toLowerCase().includes(query);
 
-      // Filtro por Sucursal
       const coincideSucursal = filtroSucursal === 0 || item.sucursalId === filtroSucursal;
 
-      // Filtro por Pago
       const coincidePago =
         filtroPago === 'todos' ||
         (filtroPago === 'pagados' && item.pagado) ||
         (filtroPago === 'pendientes' && !item.pagado);
 
-      // Filtro por Velación
       const coincideVelacion =
         filtroVelacion === 'todos' ||
         (filtroVelacion === 'capilla' && esVelacionCapilla(item.lugarVelacion)) ||
@@ -126,7 +127,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
 
   return (
     <div className="space-[#121110] p-6 sm:p-8 space-y-6 text-[#F5EFE6]">
-
       {/* ENCABEZADO Y KPIS METRICOS */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#2A2623] pb-6">
         <div>
@@ -147,105 +147,103 @@ const esVelacionDomicilio = (lugar: string | number) =>
         </button>
       </div>
 
-      {/* TARJETAS DE KPIS ANIMADAS */}
-{/* TARJETAS DE KPIS CON SKELETON + CONTEO ANIMADO */}
-{loading ? (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <CardSkeleton />
-    <CardSkeleton />
-    <CardSkeleton />
-    <CardSkeleton />
-  </div>
-) : (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    {/* KPI 1: Total Expedientes */}
-    <div
-      style={{ animationDelay: '60ms' }}
-      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
-    >
-      <div>
-        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
-          Total Expedientes
-        </p>
-        <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
-          {Math.round(totalServiciosAnim)}
-        </p>
-      </div>
-      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
-        <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-        </svg>
-      </div>
-    </div>
+      {/* TARJETAS DE KPIS CON SKELETON + CONTEO ANIMADO */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* KPI 1: Total Expedientes */}
+          <div
+            style={{ animationDelay: '60ms' }}
+            className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+          >
+            <div>
+              <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+                Total Expedientes
+              </p>
+              <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
+                {Math.round(totalServiciosAnim)}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
+              <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+            </div>
+          </div>
 
-    {/* KPI 2: Velación en Capilla */}
-    <div
-      style={{ animationDelay: '120ms' }}
-      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#D1B47A]/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
-    >
-      <div>
-        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
-          Velación en Capilla
-        </p>
-        <p className="text-2xl font-bold text-[#D1B47A] mt-1 tabular-nums">
-          {Math.round(capillaAnim)}
-        </p>
-      </div>
-      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
-        <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V10l-7-5-7 5v11m14 0H5m14 0h2M5 21H3m6-10h6m-6 4h6m-4 6v-4h2v4" />
-        </svg>
-      </div>
-    </div>
+          {/* KPI 2: Velación en Capilla */}
+          <div
+            style={{ animationDelay: '120ms' }}
+            className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#D1B47A]/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+          >
+            <div>
+              <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+                Velación en Capilla
+              </p>
+              <p className="text-2xl font-bold text-[#D1B47A] mt-1 tabular-nums">
+                {Math.round(capillaAnim)}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#D1B47A]">
+              <svg className="w-6 h-6 stroke-[#D1B47A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V10l-7-5-7 5v11m14 0H5m14 0h2M5 21H3m6-10h6m-6 4h6m-4 6v-4h2v4" />
+              </svg>
+            </div>
+          </div>
 
-    {/* KPI 3: Velación en Domicilio */}
-    <div
-      style={{ animationDelay: '180ms' }}
-      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
-    >
-      <div>
-        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
-          Velación en Domicilio
-        </p>
-        <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
-          {Math.round(domicilioAnim)}
-        </p>
-      </div>
-      <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#A89F91]">
-        <svg className="w-6 h-6 stroke-[#F5EFE6]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-        </svg>
-      </div>
-    </div>
+          {/* KPI 3: Velación en Domicilio */}
+          <div
+            style={{ animationDelay: '180ms' }}
+            className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-[#3D3732] transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+          >
+            <div>
+              <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+                Velación en Domicilio
+              </p>
+              <p className="text-2xl font-bold text-[#F5EFE6] mt-1 tabular-nums">
+                {Math.round(domicilioAnim)}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#2A2623]/50 text-[#A89F91]">
+              <svg className="w-6 h-6 stroke-[#F5EFE6]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+              </svg>
+            </div>
+          </div>
 
-    {/* KPI 4: Saldo por Cobrar */}
-    <div
-      style={{ animationDelay: '240ms' }}
-      className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-amber-700/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
-    >
-      <div>
-        <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
-          Saldo por Cobrar
-        </p>
-        <p className="text-2xl font-bold text-amber-400 mt-1 tabular-nums">
-          ${montoPendienteAnim.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-        </p>
-        <p className="text-[10px] text-[#A89F91] tabular-nums">
-          {Math.round(conteoPendientesAnim)} expedientes pendientes
-        </p>
-      </div>
-      <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-amber-400">
-        <svg className="w-6 h-6 stroke-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V6m0 12v-2m0 0c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      </div>
-    </div>
-  </div>
-)}
+          {/* KPI 4: Saldo por Cobrar */}
+          <div
+            style={{ animationDelay: '240ms' }}
+            className="animate-enter p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] hover:border-amber-700/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between"
+          >
+            <div>
+              <p className="text-[10px] text-[#A89F91] uppercase tracking-wider font-semibold">
+                Saldo por Cobrar
+              </p>
+              <p className="text-2xl font-bold text-amber-400 mt-1 tabular-nums">
+                ${montoPendienteAnim.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              <p className="text-[10px] text-[#A89F91] tabular-nums">
+                {Math.round(conteoPendientesAnim)} expedientes pendientes
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-amber-400">
+              <svg className="w-6 h-6 stroke-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V6m0 12v-2m0 0c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BARRA DE HERRAMIENTAS Y FILTROS */}
       <div className="p-4 rounded-xl bg-[#1A1816] border border-[#2A2623] flex flex-col lg:flex-row gap-3 justify-between items-center text-xs">
-        {/* Buscador de Folios / Finados */}
         <div className="relative w-full lg:w-80">
           <span className="absolute inset-y-0 left-3 flex items-center text-[#A89F91]">🔍</span>
           <input
@@ -260,9 +258,7 @@ const esVelacionDomicilio = (lugar: string | number) =>
           />
         </div>
 
-        {/* Selectores de Filtro */}
         <div className="flex flex-wrap sm:flex-nowrap w-full lg:w-auto gap-2">
-          {/* Filtro Sucursal */}
           <select
             value={filtroSucursal}
             onChange={(e) => {
@@ -276,7 +272,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
             <option value={2}>Sucursal Cuauhtémoc</option>
           </select>
 
-          {/* Filtro Estado de Pago */}
           <select
             value={filtroPago}
             onChange={(e) => {
@@ -290,7 +285,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
             <option value="pendientes">Pendientes</option>
           </select>
 
-          {/* Filtro Velación */}
           <select
             value={filtroVelacion}
             onChange={(e) => {
@@ -323,7 +317,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
             </thead>
             <tbody className="divide-y divide-[#2A2623]">
               {loading ? (
-                // Skeleton Rows
                 Array.from({ length: 5 }).map((_, idx) => (
                   <tr key={idx} className="animate-pulse">
                     <td className="p-4"><div className="h-4 bg-[#2A2623] rounded w-24"></div></td>
@@ -389,7 +382,7 @@ const esVelacionDomicilio = (lugar: string | number) =>
                     </td>
 
                     {/* Total Cobrado */}
-                    <td className="p-4 text-right font-bold text-[#F5EFE6] text-sm">
+                    <td className="p-4 text-right font-bold text-[#F5EFE6] text-sm tabular-nums">
                       ${item.totalCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
                     </td>
 
@@ -409,7 +402,6 @@ const esVelacionDomicilio = (lugar: string | number) =>
                     {/* Acciones */}
                     <td className="p-4 text-center">
                       <div className="flex items-center justify-center gap-2">
-                        {/* Ver / Abrir Expediente */}
                         <button
                           onClick={() => setExpedienteIdSeleccionado(String(item.id))}
                           className="px-3 py-1.5 rounded-lg border border-[#D1B47A]/40 text-[#D1B47A] hover:bg-[#D1B47A]/10 transition font-medium text-[11px] flex items-center gap-1 cursor-pointer"
@@ -418,14 +410,14 @@ const esVelacionDomicilio = (lugar: string | number) =>
                           👁️ Expediente
                         </button>
 
-                        {/* Botón rápido para pagar si está pendiente */}
                         {!item.pagado && (
                           <button
                             onClick={() => handleMarcarPagado(item.id)}
-                            className="p-1.5 rounded-lg border border-emerald-800/40 text-emerald-400 hover:bg-emerald-950/50 transition text-xs cursor-pointer"
+                            disabled={pagandoId === item.id}
+                            className="p-1.5 rounded-lg border border-emerald-800/40 text-emerald-400 hover:bg-emerald-950/50 transition text-xs cursor-pointer disabled:opacity-40"
                             title="Marcar como Liquidado en Caja"
                           >
-                            💵
+                            {pagandoId === item.id ? '⏳' : '💵'}
                           </button>
                         )}
                       </div>
@@ -473,7 +465,7 @@ const esVelacionDomicilio = (lugar: string | number) =>
           onClose={() => setModalNuevoOpen(false)}
           onSuccess={() => {
             setModalNuevoOpen(false);
-            cargarServicios(); // Recargar lista al crear
+            cargarServicios();
           }}
         />
       )}
@@ -482,6 +474,7 @@ const esVelacionDomicilio = (lugar: string | number) =>
         <ExpedienteModal
           idOrFolio={expedienteIdSeleccionado}
           onClose={() => setExpedienteIdSeleccionado(null)}
+          onUpdated={cargarServicios}
         />
       )}
     </div>
